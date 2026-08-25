@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NR Fitness Gym — Member Dashboard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: { 50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',500:'#10b981',600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Modal backdrop */
+    .modal-backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(4px); }
+
+    /* Smooth fade-in */
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    .animate-fadein { animation: fadeIn .25s ease-out; }
+
+    /* Slide-up for modal */
+    @keyframes slideUp { from { opacity:0; transform:translateY(24px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+    .animate-slideup { animation: slideUp .3s cubic-bezier(.16,1,.3,1); }
+
+    /* Toggle switch */
+    .toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #334155; position: relative; cursor: pointer; transition: background .2s; }
+    .toggle-track.active { background: #10b981; }
+    .toggle-knob { width: 18px; height: 18px; border-radius: 50%; background: #fff; position: absolute; top: 3px; left: 3px; transition: transform .2s; }
+    .toggle-track.active .toggle-knob { transform: translateX(20px); }
+
+    /* Table row hover */
+    .table-row { transition: background .15s; }
+    .table-row:hover { background: #1e293b; }
+
+    /* Pulse badge */
+    .pulse-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* Toast */
+    @keyframes toastIn { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
+    @keyframes toastOut { from { transform:translateX(0); opacity:1; } to { transform:translateX(100%); opacity:0; } }
+    .toast-enter { animation: toastIn .3s ease-out; }
+    .toast-exit { animation: toastOut .3s ease-in forwards; }
+  </style>
+</head>
+
+<body class="min-h-screen">
+
+  <!-- ═══════════════  TOAST CONTAINER  ═══════════════ -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ═══════════════  HEADER / NAV  ═══════════════ -->
+  <header class="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-lg border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Logo -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+            <i data-lucide="dumbbell" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold tracking-tight text-white leading-none">NR Fitness</h1>
+            <p class="text-[10px] font-medium tracking-widest text-emerald-400 uppercase">Gym Dashboard</p>
+          </div>
+        </div>
+
+        <!-- Right Actions -->
+        <div class="flex items-center gap-2">
+          <button onclick="exportPDF()" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition border border-slate-700">
+            <i data-lucide="download" class="w-4 h-4"></i> Export PDF
+          </button>
+          <button onclick="openModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-600/20">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> <span class="hidden sm:inline">Add Member</span><span class="sm:hidden">Add</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════  MAIN  ═══════════════ -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ─── Stat Cards ─── -->
+    <section id="statsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Filled by JS -->
+    </section>
+
+    <!-- ─── Filters & Search Bar ─── -->
+    <section class="bg-slate-800/60 rounded-2xl border border-slate-700/60 p-4 space-y-4">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <!-- Search -->
+        <div class="relative flex-1">
+          <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
+          <input id="searchInput" type="text" placeholder="Search by name or mobile…"
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+        </div>
+
+        <!-- Filter: Plan -->
+        <select id="filterPlan" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+          <option value="">All Plans</option>
+          <option value="1">1 Month</option>
+          <option value="3">3 Months</option>
+          <option value="6">6 Months</option>
+          <option value="12">12 Months</option>
+        </select>
+
+        <!-- Filter: PT -->
+        <select id="filterPT" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+          <option value="">All PT</option>
+          <option value="yes">PT: Yes</option>
+          <option value="no">PT: No</option>
+        </select>
+
+        <!-- Filter: Gender -->
+        <select id="filterGender" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+          <option value="">All Genders</option>
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+
+        <!-- Reset -->
+        <button onclick="resetFilters()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
+        </button>
+      </div>
+
+      <!-- Mobile PDF button -->
+      <button onclick="exportPDF()" class="sm:hidden w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition border border-slate-600">
+        <i data-lucide="download" class="w-4 h-4"></i> Download PDF Report
+      </button>
+    </section>
+
+    <!-- ─── Table Card ─── -->
+    <section class="bg-slate-800/60 rounded-2xl border border-slate-700/60 overflow-hidden">
+      <!-- Table header bar -->
+      <div class="flex items-center justify-between px-5 py-3 border-b border-slate-700/60">
+        <h2 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+          <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i> Members Directory
+        </h2>
+        <span id="recordCount" class="text-xs text-slate-500"></span>
+      </div>
+
+      <!-- Responsive wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead>
+            <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-700/60">
+              <th class="px-5 py-3">#</th>
+              <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('name')">
+                <span class="inline-flex items-center gap-1">Name <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
+              </th>
+              <th class="px-5 py-3">Mobile</th>
+              <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('joiningDate')">
+                <span class="inline-flex items-center gap-1">Joined <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
+              </th>
+              <th class="px-5 py-3">Gender</th>
+              <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('plan')">
+                <span class="inline-flex items-center gap-1">Plan <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
+              </th>
+              <th class="px-5 py-3">PT</th>
+              <th class="px-5 py-3">Status</th>
+              <th class="px-5 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="membersTableBody">
+            <!-- Rows injected by JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty state -->
+      <div id="emptyState" class="hidden flex-col items-center justify-center py-16 text-slate-500">
+        <i data-lucide="inbox" class="w-12 h-12 mb-3 text-slate-600"></i>
+        <p class="text-sm font-medium">No members found</p>
+        <p class="text-xs mt-1">Try adjusting your search or filters</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ═══════════════  MODAL  ═══════════════ -->
+  <div id="memberModal" class="fixed inset-0 z-[60] hidden items-center justify-center modal-backdrop p-4">
+    <div class="animate-slideup bg-slate-800 rounded-2xl border border-slate-700 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-700">
+        <h3 id="modalTitle" class="text-lg font-bold text-white flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5 text-emerald-400"></i> Add New Member
+        </h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <form id="memberForm" class="p-6 space-y-5" onsubmit="saveMember(event)">
+        <input type="hidden" id="editId" value="" />
+
+        <!-- Full Name -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Full Name <span class="text-red-400">*</span></label>
+          <input id="fname" type="text" required placeholder="Enter full name"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+          <p id="fnameError" class="text-xs text-red-400 mt-1 hidden">Please enter a valid name.</p>
+        </div>
+
+        <!-- Mobile -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Mobile Number <span class="text-red-400">*</span></label>
+          <input id="mobile" type="tel" required maxlength="10" placeholder="10-digit mobile number"
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+          <p id="mobileError" class="text-xs text-red-400 mt-1 hidden">Enter a valid 10-digit mobile number.</p>
+        </div>
+
+        <!-- Joining Date -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Joining Date <span class="text-red-400">*</span></label>
+          <input id="joiningDate" type="date" required
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+        </div>
+
+        <!-- Gender -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Gender <span class="text-red-400">*</span></label>
+          <div class="flex gap-3">
+            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center">
+              <input type="radio" name="gender" value="Male" required class="accent-emerald-500" /> Male
+            </label>
+            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center">
+              <input type="radio" name="gender" value="Female" class="accent-emerald-500" /> Female
+            </label>
+            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center">
+              <input type="radio" name="gender" value="Other" class="accent-emerald-500" /> Other
+            </label>
+          </div>
+        </div>
+
+        <!-- Plan -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Membership Plan <span class="text-red-400">*</span></label>
+          <select id="plan" required
+            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition">
+            <option value="" disabled selected>Select plan duration</option>
+            <option value="1">1 Month</option>
+            <option value="3">3 Months</option>
+            <option value="6">6 Months</option>
+            <option value="12">12 Months</option>
+          </select>
+        </div>
+
+        <!-- Personal Training Toggle -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Personal Training</label>
+          <div class="flex items-center gap-3">
+            <div id="ptToggle" class="toggle-track" onclick="togglePT()">
+              <div class="toggle-knob"></div>
+            </div>
+            <span id="ptLabel" class="text-sm text-slate-400">No</span>
+            <input type="hidden" id="ptValue" value="no" />
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <div class="flex gap-3 pt-2">
+          <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">Cancel</button>
+          <button type="submit" id="submitBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
+            <i data-lucide="save" class="w-4 h-4"></i> <span id="submitBtnText">Save Member</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════════  DELETE CONFIRM MODAL  ═══════════════ -->
+  <div id="deleteModal" class="fixed inset-0 z-[70] hidden items-center justify-center modal-backdrop p-4">
+    <div class="animate-slideup bg-slate-800 rounded-2xl border border-slate-700 shadow-2xl w-full max-w-sm">
+      <div class="p-6 text-center space-y-4">
+        <div class="mx-auto w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-7 h-7 text-red-400"></i>
+        </div>
+        <h3 class="text-lg font-bold text-white">Delete Member?</h3>
+        <p class="text-sm text-slate-400">This action cannot be undone. The member record will be permanently removed.</p>
+        <div class="flex gap-3 pt-2">
+          <button onclick="closeDeleteModal()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">Cancel</button>
+          <button id="confirmDeleteBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════  JAVASCRIPT  ═══════════════ -->
+  <script>
+  (() => {
+    'use strict';
+
+    // ─── Constants ───
+    const STORAGE_KEY = 'nrfitness_members';
+    const PLAN_MAP = { 1: '1 Month', 3: '3 Months', 6: '6 Months', 12: '12 Months' };
+    const PLAN_SHORT = { 1: '1M', 3: '3M', 6: '6M', 12: '12M' };
+
+    // ─── State ───
+    let members = [];
+    let sortField = '';
+    let sortDir = 'asc';
+    let deleteTargetId = null;
+
+    // ─── Sample Data ───
+    const SAMPLE_DATA = [
+      { id: _uid(), name: 'Rahul Sharma', mobile: '9876543210', joiningDate: '2026-07-01', gender: 'Male', plan: 6, pt: 'yes' },
+      { id: _uid(), name: 'Priya Patel', mobile: '9123456780', joiningDate: '2026-08-10', gender: 'Female', plan: 3, pt: 'no' },
+      { id: _uid(), name: 'Amit Kumar', mobile: '9988776655', joiningDate: '2026-06-15', gender: 'Male', plan: 12, pt: 'yes' },
+      { id: _uid(), name: 'Sneha Reddy', mobile: '8877665544', joiningDate: '2026-05-20', gender: 'Female', plan: 1, pt: 'no' },
+      { id: _uid(), name: 'Vikram Singh', mobile: '7766554433', joiningDate: '2026-08-01', gender: 'Male', plan: 3, pt: 'yes' },
+      { id: _uid(), name: 'Ananya Iyer', mobile: '8899001122', joiningDate: '2026-04-05', gender: 'Female', plan: 6, pt: 'yes' },
+      { id: _uid(), name: 'Karan Mehta', mobile: '9911223344', joiningDate: '2026-08-20', gender: 'Male', plan: 1, pt: 'no' },
+      { id: _uid(), name: 'Divya Nair', mobile: '9090909090', joiningDate: '2026-07-18', gender: 'Female', plan: 12, pt: 'no' },
+      { id: _uid(), name: 'Arjun Das', mobile: '7878787878', joiningDate: '2026-03-10', gender: 'Male', plan: 3, pt: 'yes' },
+      { id: _uid(), name: 'Riya Joshi', mobile: '8765432109', joiningDate: '2026-08-25', gender: 'Female', plan: 1, pt: 'yes' },
+    ];
+
+    // ─── Helpers ───
+    function _uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+    function getMemberStatus(joiningDate, planMonths) {
+      const start = new Date(joiningDate);
+      const expiry = new Date(start);
+      expiry.setMonth(expiry.getMonth() + parseInt(planMonths));
+      const now = new Date();
+      const diffDays = Math.ceil((expiry - now) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return 'Expired';
+      if (diffDays <= 7) return 'Expiring';
+      return 'Active';
+    }
+
+    function formatDate(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function todayStr() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+
+    // ─── Storage ───
+    function loadMembers() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        members = JSON.parse(raw);
+      } else {
+        members = SAMPLE_DATA;
+        saveMembers();
+      }
+    }
+
+    function saveMembers() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
+    }
+
+    // ─── Stats ───
+    function renderStats() {
+      const total = members.length;
+      let active = 0, ptCount = 0, expiring = 0;
+      members.forEach(m => {
+        const s = getMemberStatus(m.joiningDate, m.plan);
+        if (s === 'Active' || s === 'Expiring') active++;
+        if (s === 'Expiring') expiring++;
+        if (m.pt === 'yes') ptCount++;
+      });
+
+      const stats = [
+        { label: 'Total Members', value: total, icon: 'users', color: 'from-blue-500 to-blue-700', shadow: 'shadow-blue-500/20', text: 'text-blue-400' },
+        { label: 'Active Memberships', value: active, icon: 'user-check', color: 'from-emerald-500 to-emerald-700', shadow: 'shadow-emerald-500/20', text: 'text-emerald-400' },
+        { label: 'Personal Training', value: ptCount, icon: 'target', color: 'from-amber-500 to-amber-700', shadow: 'shadow-amber-500/20', text: 'text-amber-400' },
+        { label: 'Expiring Soon', value: expiring, icon: 'clock', color: 'from-rose-500 to-rose-700', shadow: 'shadow-rose-500/20', text: 'text-rose-400' },
+      ];
+
+      const grid = document.getElementById('statsGrid');
+      grid.innerHTML = stats.map(s => `
+        <div class="animate-fadein bg-slate-800/70 rounded-2xl border border-slate-700/60 p-5 flex items-start gap-4 hover:border-slate-600 transition">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center shadow-lg ${s.shadow} shrink-0">
+            <i data-lucide="${s.icon}" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <p class="text-2xl font-bold text-white leading-none">${s.value}</p>
+            <p class="text-xs font-medium ${s.text} mt-1">${s.label}</p>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    // ─── Filter + Search ───
+    function getFilteredMembers() {
+      const search = document.getElementById('searchInput').value.trim().toLowerCase();
+      const fPlan = document.getElementById('filterPlan').value;
+      const fPT = document.getElementById('filterPT').value;
+      const fGender = document.getElementById('filterGender').value;
+
+      return members.filter(m => {
+        if (search && !m.name.toLowerCase().includes(search) && !m.mobile.includes(search)) return false;
+        if (fPlan && String(m.plan) !== fPlan) return false;
+        if (fPT && m.pt !== fPT) return false;
+        if (fGender && m.gender !== fGender) return false;
+        return true;
+      });
+    }
+
+    // ─── Sorting ───
+    window.sortTable = function(field) {
+      if (sortField === field) {
+        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortField = field;
+        sortDir = 'asc';
+      }
+      renderTable();
+    };
+
+    // ─── Render Table ───
+    function renderTable() {
+      let data = getFilteredMembers();
+
+      // Sort
+      if (sortField) {
+        data.sort((a, b) => {
+          let va = a[sortField], vb = b[sortField];
+          if (sortField === 'plan') { va = parseInt(va); vb = parseInt(vb); }
+          if (sortField === 'joiningDate') { va = new Date(va); vb = new Date(vb); }
+          if (typeof va === 'string') { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+          if (va < vb) return sortDir === 'asc' ? -1 : 1;
+          if (va > vb) return sortDir === 'asc' ? 1 : -1;
+          return 0;
+        });
+      }
+
+      const tbody = document.getElementById('membersTableBody');
+      const empty = document.getElementById('emptyState');
+      const count = document.getElementById('recordCount');
+
+      count.textContent = `${data.length} of ${members.length} records`;
+
+      if (data.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+
+      tbody.innerHTML = data.map((m, i) => {
+        const status = getMemberStatus(m.joiningDate, m.plan);
+        const statusBadge = status === 'Active'
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><span class="pulse-dot bg-emerald-400"></span>Active</span>`
+          : status === 'Expiring'
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20"><span class="pulse-dot bg-amber-400"></span>Expiring</span>`
+          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">Expired</span>`;
+
+        const ptBadge = m.pt === 'yes'
+          ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Yes</span>`
+          : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-600/30 text-slate-400 border border-slate-600/30">No</span>`;
+
+        const genderIcon = m.gender === 'Male' ? '♂' : m.gender === 'Female' ? '♀' : '⚧';
+
+        return `
+          <tr class="table-row border-b border-slate-700/40">
+            <td class="px-5 py-3 text-slate-500 font-medium text-xs">${i + 1}</td>
+            <td class="px-5 py-3">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">${m.name.charAt(0).toUpperCase()}</div>
+                <span class="font-medium text-slate-200">${m.name}</span>
+              </div>
+            </td>
+            <td class="px-5 py-3 text-slate-400 font-mono text-xs">${m.mobile}</td>
+            <td class="px-5 py-3 text-slate-400 text-xs">${formatDate(m.joiningDate)}</td>
+            <td class="px-5 py-3 text-slate-400 text-xs">${genderIcon} ${m.gender}</td>
+            <td class="px-5 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">${PLAN_SHORT[m.plan]}</span></td>
+            <td class="px-5 py-3">${ptBadge}</td>
+            <td class="px-5 py-3">${statusBadge}</td>
+            <td class="px-5 py-3 text-right">
+              <div class="flex items-center justify-end gap-1">
+                <button onclick="editMember('${m.id}')" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-emerald-400 transition" title="Edit">
+                  <i data-lucide="pencil" class="w-4 h-4"></i>
+                </button>
+                <button onclick="confirmDelete('${m.id}')" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-red-400 transition" title="Delete">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    // ─── Modal ───
+    window.openModal = function(editData) {
+      const modal = document.getElementById('memberModal');
+      const title = document.getElementById('modalTitle');
+      const btnText = document.getElementById('submitBtnText');
+
+      document.getElementById('memberForm').reset();
+      document.getElementById('editId').value = '';
+      document.getElementById('joiningDate').value = todayStr();
+
+      // Reset PT toggle
+      const ptToggle = document.getElementById('ptToggle');
+      ptToggle.classList.remove('active');
+      document.getElementById('ptLabel').textContent = 'No';
+      document.getElementById('ptValue').value = 'no';
+
+      // Clear errors
+      document.getElementById('fnameError').classList.add('hidden');
+      document.getElementById('mobileError').classList.add('hidden');
+
+      if (editData) {
+        title.innerHTML = '<i data-lucide="user-cog" class="w-5 h-5 text-amber-400"></i> Edit Member';
+        btnText.textContent = 'Update Member';
+        document.getElementById('editId').value = editData.id;
+        document.getElementById('fname').value = editData.name;
+        document.getElementById('mobile').value = editData.mobile;
+        document.getElementById('joiningDate').value = editData.joiningDate;
+        document.getElementById('plan').value = editData.plan;
+
+        // Gender
+        const radios = document.querySelectorAll('input[name="gender"]');
+        radios.forEach(r => { r.checked = r.value === editData.gender; });
+
+        // PT
+        if (editData.pt === 'yes') {
+          ptToggle.classList.add('active');
+          document.getElementById('ptLabel').textContent = 'Yes';
+          document.getElementById('ptValue').value = 'yes';
+        }
+      } else {
+        title.innerHTML = '<i data-lucide="user-plus" class="w-5 h-5 text-emerald-400"></i> Add New Member';
+        btnText.textContent = 'Save Member';
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+      document.getElementById('fname').focus();
+    };
+
+    window.closeModal = function() {
+      const modal = document.getElementById('memberModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    // ─── PT Toggle ───
+    window.togglePT = function() {
+      const t = document.getElementById('ptToggle');
+      const label = document.getElementById('ptLabel');
+      const val = document.getElementById('ptValue');
+      t.classList.toggle('active');
+      const isActive = t.classList.contains('active');
+      label.textContent = isActive ? 'Yes' : 'No';
+      val.value = isActive ? 'yes' : 'no';
+    };
+
+    // ─── Save Member ───
+    window.saveMember = function(e) {
+      e.preventDefault();
+
+      const name = document.getElementById('fname').value.trim();
+      const mobile = document.getElementById('mobile').value.trim();
+      const joiningDate = document.getElementById('joiningDate').value;
+      const gender = document.querySelector('input[name="gender"]:checked')?.value;
+      const plan = parseInt(document.getElementById('plan').value);
+      const pt = document.getElementById('ptValue').value;
+      const editId = document.getElementById('editId').value;
+
+      // Validate
+      let valid = true;
+      if (!name || name.length < 2) {
+        document.getElementById('fnameError').classList.remove('hidden');
+        valid = false;
+      } else {
+        document.getElementById('fnameError').classList.add('hidden');
+      }
+
+      if (!mobile || !/^\d{10}$/.test(mobile)) {
+        document.getElementById('mobileError').classList.remove('hidden');
+        valid = false;
+      } else {
+        document.getElementById('mobileError').classList.add('hidden');
+      }
+
+      if (!valid || !gender || !plan || !joiningDate) return;
+
+      if (editId) {
+        // Update
+        const idx = members.findIndex(m => m.id === editId);
+        if (idx !== -1) {
+          members[idx] = { ...members[idx], name, mobile, joiningDate, gender, plan, pt };
+          toast('Member updated successfully', 'success');
+        }
+      } else {
+        // Create
+        members.unshift({ id: _uid(), name, mobile, joiningDate, gender, plan, pt });
+        toast('Member added successfully', 'success');
+      }
+
+      saveMembers();
+      closeModal();
+      renderStats();
+      renderTable();
+    };
+
+    // ─── Edit ───
+    window.editMember = function(id) {
+      const m = members.find(x => x.id === id);
+      if (m) openModal(m);
+    };
+
+    // ─── Delete ───
+    window.confirmDelete = function(id) {
+      deleteTargetId = id;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    };
+
+    window.closeDeleteModal = function() {
+      deleteTargetId = null;
+      const modal = document.getElementById('deleteModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+      if (deleteTargetId) {
+        members = members.filter(m => m.id !== deleteTargetId);
+        saveMembers();
+        renderStats();
+        renderTable();
+        toast('Member deleted', 'error');
+      }
+      closeDeleteModal();
+    });
+
+    // ─── Reset Filters ───
+    window.resetFilters = function() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('filterPlan').value = '';
+      document.getElementById('filterPT').value = '';
+      document.getElementById('filterGender').value = '';
+      renderTable();
+    };
+
+    // ─── Real-time Search & Filter Listeners ───
+    ['searchInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderTable);
+    });
+    ['filterPlan', 'filterPT', 'filterGender'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderTable);
+    });
+
+    // Close modals on backdrop click
+    ['memberModal', 'deleteModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', function(e) {
+        if (e.target === this) {
+          if (id === 'memberModal') closeModal();
+          else closeDeleteModal();
+        }
+      });
+    });
+
+    // Close modals on Escape
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeDeleteModal();
+      }
+    });
+
+    // ─── Toast ───
+    function toast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'bg-emerald-600 border-emerald-500',
+        error: 'bg-red-600 border-red-500',
+        info: 'bg-blue-600 border-blue-500'
+      };
+      const icons = { success: 'check-circle', error: 'trash-2', info: 'info' };
+
+      const el = document.createElement('div');
+      el.className = `toast-enter pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-xl border text-white text-sm font-medium shadow-2xl ${colors[type]}`;
+      el.innerHTML = `<i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i> ${message}`;
+      container.appendChild(el);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        el.classList.remove('toast-enter');
+        el.classList.add('toast-exit');
+        el.addEventListener('animationend', () => el.remove());
+      }, 2500);
+    }
+
+    // ─── PDF Export ───
+    window.exportPDF = function() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('l', 'mm', 'a4'); // Landscape
+
+      const data = getFilteredMembers();
+
+      // Title
+      doc.setFillColor(15, 23, 42);
+      doc.rect(0, 0, doc.internal.pageSize.getWidth(), 35, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(20);
+      doc.setTextColor(16, 185, 129);
+      doc.text('NR Fitness Gym', 14, 16);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.setTextColor(148, 163, 184);
+      doc.text('Member Directory Report', 14, 24);
+
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Generated: ' + new Date().toLocaleString('en-IN'), 14, 30);
+
+      doc.setTextColor(100, 116, 139);
+      doc.text(`Total Records: ${data.length}`, doc.internal.pageSize.getWidth() - 14, 30, { align: 'right' });
+
+      // Table
+      const rows = data.map((m, i) => [
+        i + 1,
+        m.name,
+        m.mobile,
+        formatDate(m.joiningDate),
+        m.gender,
+        PLAN_SHORT[m.plan],
+        m.pt === 'yes' ? 'Yes' : 'No',
+        getMemberStatus(m.joiningDate, m.plan)
+      ]);
+
+      doc.autoTable({
+        startY: 40,
+        head: [['#', 'Name', 'Mobile', 'Joined', 'Gender', 'Plan', 'PT', 'Status']],
+        body: rows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [16, 185, 129],
+          textColor: [255, 255, 255],
+          fontSize: 9,
+          fontStyle: 'bold',
+          halign: 'center'
+        },
+        bodyStyles: {
+          fontSize: 8.5,
+          textColor: [30, 41, 59],
+          halign: 'center'
+        },
+        alternateRowStyles: {
+          fillColor: [241, 245, 249]
+        },
+        styles: {
+          cellPadding: 3,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.2
+        },
+        columnStyles: {
+          0: { cellWidth: 10 },
+          1: { halign: 'left', cellWidth: 45 },
+          2: { cellWidth: 30 },
+          3: { cellWidth: 30 },
+          7: { cellWidth: 22 }
+        },
+        didParseCell: function(data) {
+          if (data.section === 'body' && data.column.index === 7) {
+            const val = data.cell.raw;
+            if (val === 'Active') { data.cell.styles.textColor = [5, 150, 105]; data.cell.styles.fontStyle = 'bold'; }
+            else if (val === 'Expiring') { data.cell.styles.textColor = [217, 119, 6]; data.cell.styles.fontStyle = 'bold'; }
+            else { data.cell.styles.textColor = [220, 38, 38]; data.cell.styles.fontStyle = 'bold'; }
+          }
+          if (data.section === 'body' && data.column.index === 6) {
+            const val = data.cell.raw;
+            if (val === 'Yes') { data.cell.styles.textColor = [5, 150, 105]; data.cell.styles.fontStyle = 'bold'; }
+          }
+        },
+        margin: { left: 14, right: 14 }
+      });
+
+      // Footer
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`NR Fitness Gym — Confidential`, 14, doc.internal.pageSize.getHeight() - 8);
+        doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.getWidth() - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
+      }
+
+      doc.save('NR_Fitness_Members_' + todayStr() + '.pdf');
+      toast('PDF report downloaded!', 'info');
+    };
+
+    // ─── Init ───
+    loadMembers();
+    renderStats();
+    renderTable();
+    document.getElementById('joiningDate').value = todayStr();
+  })();
+  </script>
+
+</body>
+</html>
