@@ -2,7 +2,7 @@
 <html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>NR Fitness Gym — Member Dashboard</title>
 
   <!-- Tailwind CSS -->
@@ -34,10 +34,10 @@
 
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    body { font-family: 'Inter', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; }
+    body { font-family: 'Inter', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; -webkit-tap-highlight-color: transparent; }
 
     /* Custom scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
     ::-webkit-scrollbar-track { background: #1e293b; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
@@ -53,55 +53,97 @@
     @keyframes slideUp { from { opacity:0; transform:translateY(24px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
     .animate-slideup { animation: slideUp .3s cubic-bezier(.16,1,.3,1); }
 
+    /* Mobile full-screen modal slide */
+    @keyframes slideFullUp { from { transform:translateY(100%); } to { transform:translateY(0); } }
+    @keyframes slideFullDown { from { transform:translateY(0); } to { transform:translateY(100%); } }
+
     /* Toggle switch */
-    .toggle-track { width: 44px; height: 24px; border-radius: 12px; background: #334155; position: relative; cursor: pointer; transition: background .2s; }
+    .toggle-track { width: 48px; height: 28px; border-radius: 14px; background: #334155; position: relative; cursor: pointer; transition: background .2s; }
     .toggle-track.active { background: #10b981; }
-    .toggle-knob { width: 18px; height: 18px; border-radius: 50%; background: #fff; position: absolute; top: 3px; left: 3px; transition: transform .2s; }
+    .toggle-knob { width: 22px; height: 22px; border-radius: 50%; background: #fff; position: absolute; top: 3px; left: 3px; transition: transform .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
     .toggle-track.active .toggle-knob { transform: translateX(20px); }
 
-    /* Table row hover */
-    .table-row { transition: background .15s; }
-    .table-row:hover { background: #1e293b; }
+    /* Table row hover (desktop only) */
+    @media (hover: hover) {
+      .table-row { transition: background .15s; }
+      .table-row:hover { background: #1e293b; }
+    }
 
     /* Pulse badge */
     .pulse-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
 
     /* Toast */
-    @keyframes toastIn { from { transform:translateX(100%); opacity:0; } to { transform:translateX(0); opacity:1; } }
-    @keyframes toastOut { from { transform:translateX(0); opacity:1; } to { transform:translateX(100%); opacity:0; } }
+    @keyframes toastIn { from { transform:translateY(-100%); opacity:0; } to { transform:translateY(0); opacity:1; } }
+    @keyframes toastOut { from { transform:translateY(0); opacity:1; } to { transform:translateY(-100%); opacity:0; } }
     .toast-enter { animation: toastIn .3s ease-out; }
     .toast-exit { animation: toastOut .3s ease-in forwards; }
+
+    /* Member card press effect on mobile */
+    .member-card { transition: transform .1s, box-shadow .1s; }
+    .member-card:active { transform: scale(0.98); }
+
+    /* Safe area padding for notched phones */
+    .safe-bottom { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+
+    /* Hide table on mobile, show cards */
+    @media (max-width: 767px) {
+      .desktop-table { display: none !important; }
+      .mobile-cards { display: flex !important; }
+    }
+    @media (min-width: 768px) {
+      .desktop-table { display: block !important; }
+      .mobile-cards { display: none !important; }
+      .mobile-bottom-bar { display: none !important; }
+    }
+
+    /* Filter panel slide */
+    .filter-panel { transition: max-height .3s ease, opacity .3s ease, padding .3s ease; overflow: hidden; }
+    .filter-panel.collapsed { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; }
+    .filter-panel.expanded { max-height: 500px; opacity: 1; }
+
+    /* Input focus ring fix for iOS */
+    input, select, textarea { font-size: 16px !important; }
+    @media (min-width: 768px) {
+      input, select, textarea { font-size: 14px !important; }
+    }
   </style>
 </head>
 
-<body class="min-h-screen">
+<body class="min-h-screen pb-20 md:pb-0">
 
   <!-- ═══════════════  TOAST CONTAINER  ═══════════════ -->
-  <div id="toastContainer" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed top-2 left-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- ═══════════════  HEADER / NAV  ═══════════════ -->
-  <header class="sticky top-0 z-50 bg-slate-900/80 backdrop-blur-lg border-b border-slate-800">
+  <header class="sticky top-0 z-50 bg-slate-900/90 backdrop-blur-lg border-b border-slate-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-16">
+      <div class="flex items-center justify-between h-14 sm:h-16">
         <!-- Logo -->
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <i data-lucide="dumbbell" class="w-5 h-5 text-white"></i>
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+            <i data-lucide="dumbbell" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
           </div>
           <div>
-            <h1 class="text-lg font-bold tracking-tight text-white leading-none">NR Fitness</h1>
-            <p class="text-[10px] font-medium tracking-widest text-emerald-400 uppercase">Gym Dashboard</p>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">NR Fitness</h1>
+            <p class="text-[9px] sm:text-[10px] font-medium tracking-widest text-emerald-400 uppercase">Gym Dashboard</p>
           </div>
         </div>
 
-        <!-- Right Actions -->
-        <div class="flex items-center gap-2">
-          <button onclick="exportPDF()" class="hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition border border-slate-700">
+        <!-- Right Actions (desktop) -->
+        <div class="hidden md:flex items-center gap-2">
+          <button onclick="exportPDF()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition border border-slate-700">
             <i data-lucide="download" class="w-4 h-4"></i> Export PDF
           </button>
           <button onclick="openModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-600/20">
-            <i data-lucide="user-plus" class="w-4 h-4"></i> <span class="hidden sm:inline">Add Member</span><span class="sm:hidden">Add</span>
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Add Member
+          </button>
+        </div>
+
+        <!-- Mobile header action -->
+        <div class="flex md:hidden items-center gap-1">
+          <button onclick="exportPDF()" class="p-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">
+            <i data-lucide="download" class="w-5 h-5"></i>
           </button>
         </div>
       </div>
@@ -109,99 +151,119 @@
   </header>
 
   <!-- ═══════════════  MAIN  ═══════════════ -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
 
     <!-- ─── Stat Cards ─── -->
-    <section id="statsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <section id="statsGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
       <!-- Filled by JS -->
     </section>
 
-    <!-- ─── Filters & Search Bar ─── -->
-    <section class="bg-slate-800/60 rounded-2xl border border-slate-700/60 p-4 space-y-4">
-      <div class="flex flex-col sm:flex-row gap-3">
+    <!-- ─── Search Bar (always visible) ─── -->
+    <section class="space-y-0">
+      <div class="flex gap-2">
         <!-- Search -->
         <div class="relative flex-1">
           <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"></i>
-          <input id="searchInput" type="text" placeholder="Search by name or mobile…"
-            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+          <input id="searchInput" type="text" placeholder="Search name or mobile…"
+            class="w-full pl-10 pr-4 py-3 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/60 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
         </div>
 
-        <!-- Filter: Plan -->
-        <select id="filterPlan" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
-          <option value="">All Plans</option>
-          <option value="1">1 Month</option>
-          <option value="3">3 Months</option>
-          <option value="6">6 Months</option>
-          <option value="12">12 Months</option>
-        </select>
-
-        <!-- Filter: PT -->
-        <select id="filterPT" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
-          <option value="">All PT</option>
-          <option value="yes">PT: Yes</option>
-          <option value="no">PT: No</option>
-        </select>
-
-        <!-- Filter: Gender -->
-        <select id="filterGender" class="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
-          <option value="">All Genders</option>
-          <option value="Male">Male</option>
-          <option value="Female">Female</option>
-          <option value="Other">Other</option>
-        </select>
-
-        <!-- Reset -->
-        <button onclick="resetFilters()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">
-          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
+        <!-- Toggle Filters Button (mobile) -->
+        <button id="filterToggleBtn" onclick="toggleFilters()" class="md:hidden px-3 py-3 rounded-xl bg-slate-800/80 border border-slate-700/60 text-slate-400 hover:text-white transition relative">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span id="filterBadge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-[10px] font-bold text-white flex items-center justify-center">0</span>
         </button>
       </div>
 
-      <!-- Mobile PDF button -->
-      <button onclick="exportPDF()" class="sm:hidden w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition border border-slate-600">
-        <i data-lucide="download" class="w-4 h-4"></i> Download PDF Report
-      </button>
+      <!-- Filter Panel (collapsible on mobile, always visible on desktop) -->
+      <div id="filterPanel" class="filter-panel collapsed md:!max-h-none md:!opacity-100 md:!py-3">
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-3 md:pt-0">
+          <!-- Filter: Plan -->
+          <select id="filterPlan" class="w-full sm:w-auto px-3 py-3 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/60 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+            <option value="">All Plans</option>
+            <option value="1">1 Month</option>
+            <option value="3">3 Months</option>
+            <option value="6">6 Months</option>
+            <option value="12">12 Months</option>
+          </select>
+
+          <!-- Filter: PT -->
+          <select id="filterPT" class="w-full sm:w-auto px-3 py-3 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/60 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+            <option value="">All PT</option>
+            <option value="yes">PT: Yes</option>
+            <option value="no">PT: No</option>
+          </select>
+
+          <!-- Filter: Gender -->
+          <select id="filterGender" class="w-full sm:w-auto px-3 py-3 sm:py-2.5 rounded-xl bg-slate-800/80 border border-slate-700/60 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+            <option value="">All Genders</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+
+          <!-- Reset -->
+          <button onclick="resetFilters()" class="w-full sm:w-auto flex items-center justify-center gap-1.5 px-4 py-3 sm:py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Filters
+          </button>
+        </div>
+      </div>
     </section>
 
-    <!-- ─── Table Card ─── -->
-    <section class="bg-slate-800/60 rounded-2xl border border-slate-700/60 overflow-hidden">
-      <!-- Table header bar -->
-      <div class="flex items-center justify-between px-5 py-3 border-b border-slate-700/60">
+    <!-- ─── Members Section ─── -->
+    <section class="space-y-0">
+      <!-- Section header -->
+      <div class="flex items-center justify-between px-1 sm:px-0 py-2">
         <h2 class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-          <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i> Members Directory
+          <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i> Members
         </h2>
         <span id="recordCount" class="text-xs text-slate-500"></span>
       </div>
 
-      <!-- Responsive wrapper -->
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead>
-            <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-700/60">
-              <th class="px-5 py-3">#</th>
-              <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('name')">
-                <span class="inline-flex items-center gap-1">Name <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
-              </th>
-              <th class="px-5 py-3">Mobile</th>
-              <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('joiningDate')">
-                <span class="inline-flex items-center gap-1">Joined <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
-              </th>
-              <th class="px-5 py-3">Gender</th>
-              <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('plan')">
-                <span class="inline-flex items-center gap-1">Plan <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
-              </th>
-              <th class="px-5 py-3">PT</th>
-              <th class="px-5 py-3">Status</th>
-              <th class="px-5 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="membersTableBody">
-            <!-- Rows injected by JS -->
-          </tbody>
-        </table>
+      <!-- ═══ MOBILE CARD VIEW ═══ -->
+      <div id="mobileCards" class="mobile-cards hidden flex-col gap-2.5">
+        <!-- Cards injected by JS -->
       </div>
 
-      <!-- Empty state -->
-      <div id="emptyState" class="hidden flex-col items-center justify-center py-16 text-slate-500">
+      <!-- ═══ DESKTOP TABLE VIEW ═══ -->
+      <div class="desktop-table bg-slate-800/60 rounded-2xl border border-slate-700/60 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-700/60">
+                <th class="px-5 py-3">#</th>
+                <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('name')">
+                  <span class="inline-flex items-center gap-1">Name <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
+                </th>
+                <th class="px-5 py-3">Mobile</th>
+                <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('joiningDate')">
+                  <span class="inline-flex items-center gap-1">Joined <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
+                </th>
+                <th class="px-5 py-3">Gender</th>
+                <th class="px-5 py-3 cursor-pointer select-none hover:text-slate-200 transition" onclick="sortTable('plan')">
+                  <span class="inline-flex items-center gap-1">Plan <i data-lucide="arrow-up-down" class="w-3 h-3"></i></span>
+                </th>
+                <th class="px-5 py-3">PT</th>
+                <th class="px-5 py-3">Status</th>
+                <th class="px-5 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="membersTableBody">
+              <!-- Rows injected by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty state (desktop) -->
+        <div id="emptyStateDesktop" class="hidden flex-col items-center justify-center py-16 text-slate-500">
+          <i data-lucide="inbox" class="w-12 h-12 mb-3 text-slate-600"></i>
+          <p class="text-sm font-medium">No members found</p>
+          <p class="text-xs mt-1">Try adjusting your search or filters</p>
+        </div>
+      </div>
+
+      <!-- Empty state (mobile) -->
+      <div id="emptyStateMobile" class="mobile-cards hidden flex-col items-center justify-center py-16 text-slate-500">
         <i data-lucide="inbox" class="w-12 h-12 mb-3 text-slate-600"></i>
         <p class="text-sm font-medium">No members found</p>
         <p class="text-xs mt-1">Try adjusting your search or filters</p>
@@ -209,36 +271,63 @@
     </section>
   </main>
 
-  <!-- ═══════════════  MODAL  ═══════════════ -->
-  <div id="memberModal" class="fixed inset-0 z-[60] hidden items-center justify-center modal-backdrop p-4">
-    <div class="animate-slideup bg-slate-800 rounded-2xl border border-slate-700 shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+  <!-- ═══════════════  MOBILE BOTTOM BAR  ═══════════════ -->
+  <div class="mobile-bottom-bar fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur-lg border-t border-slate-800 safe-bottom">
+    <div class="flex items-center justify-around px-4 py-2">
+      <button onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center gap-0.5 py-1.5 px-3 text-slate-400 hover:text-emerald-400 transition">
+        <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Home</span>
+      </button>
+      <button onclick="document.getElementById('searchInput').focus()" class="flex flex-col items-center gap-0.5 py-1.5 px-3 text-slate-400 hover:text-emerald-400 transition">
+        <i data-lucide="search" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Search</span>
+      </button>
+      <!-- FAB Add Button -->
+      <button onclick="openModal()" class="relative -top-4 w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-xl shadow-emerald-600/30 flex items-center justify-center transition active:scale-95">
+        <i data-lucide="plus" class="w-7 h-7"></i>
+      </button>
+      <button onclick="exportPDF()" class="flex flex-col items-center gap-0.5 py-1.5 px-3 text-slate-400 hover:text-emerald-400 transition">
+        <i data-lucide="file-down" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">PDF</span>
+      </button>
+      <button onclick="toggleFilters()" class="flex flex-col items-center gap-0.5 py-1.5 px-3 text-slate-400 hover:text-emerald-400 transition">
+        <i data-lucide="filter" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">Filter</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══════════════  MEMBER FORM MODAL  ═══════════════ -->
+  <div id="memberModal" class="fixed inset-0 z-[60] hidden items-center justify-center modal-backdrop md:p-4">
+    <!-- Desktop: centered card | Mobile: full-screen sheet -->
+    <div class="animate-slideup bg-slate-800 md:rounded-2xl md:border md:border-slate-700 shadow-2xl w-full md:max-w-lg h-full md:h-auto md:max-h-[90vh] overflow-y-auto">
       <!-- Modal Header -->
-      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-700">
-        <h3 id="modalTitle" class="text-lg font-bold text-white flex items-center gap-2">
+      <div class="sticky top-0 z-10 flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-700 bg-slate-800/95 backdrop-blur-sm">
+        <h3 id="modalTitle" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
           <i data-lucide="user-plus" class="w-5 h-5 text-emerald-400"></i> Add New Member
         </h3>
-        <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition">
+        <button onclick="closeModal()" class="p-2 rounded-xl hover:bg-slate-700 text-slate-400 hover:text-white transition">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <!-- Modal Body -->
-      <form id="memberForm" class="p-6 space-y-5" onsubmit="saveMember(event)">
+      <form id="memberForm" class="p-4 sm:p-6 space-y-4 sm:space-y-5" onsubmit="saveMember(event)">
         <input type="hidden" id="editId" value="" />
 
         <!-- Full Name -->
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Full Name <span class="text-red-400">*</span></label>
-          <input id="fname" type="text" required placeholder="Enter full name"
-            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+          <input id="fname" type="text" required placeholder="Enter full name" autocomplete="name"
+            class="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
           <p id="fnameError" class="text-xs text-red-400 mt-1 hidden">Please enter a valid name.</p>
         </div>
 
         <!-- Mobile -->
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Mobile Number <span class="text-red-400">*</span></label>
-          <input id="mobile" type="tel" required maxlength="10" placeholder="10-digit mobile number"
-            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+          <input id="mobile" type="tel" required maxlength="10" placeholder="10-digit mobile number" inputmode="numeric" pattern="[0-9]*" autocomplete="tel"
+            class="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
           <p id="mobileError" class="text-xs text-red-400 mt-1 hidden">Enter a valid 10-digit mobile number.</p>
         </div>
 
@@ -246,20 +335,20 @@
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Joining Date <span class="text-red-400">*</span></label>
           <input id="joiningDate" type="date" required
-            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+            class="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
         </div>
 
         <!-- Gender -->
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Gender <span class="text-red-400">*</span></label>
-          <div class="flex gap-3">
-            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center">
+          <div class="flex gap-2 sm:gap-3">
+            <label class="flex items-center gap-2 px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10">
               <input type="radio" name="gender" value="Male" required class="accent-emerald-500" /> Male
             </label>
-            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center">
+            <label class="flex items-center gap-2 px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10">
               <input type="radio" name="gender" value="Female" class="accent-emerald-500" /> Female
             </label>
-            <label class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center">
+            <label class="flex items-center gap-2 px-3 sm:px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 cursor-pointer hover:border-emerald-500/40 transition text-sm text-slate-300 flex-1 justify-center has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-500/10">
               <input type="radio" name="gender" value="Other" class="accent-emerald-500" /> Other
             </label>
           </div>
@@ -269,7 +358,7 @@
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Membership Plan <span class="text-red-400">*</span></label>
           <select id="plan" required
-            class="w-full px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition">
+            class="w-full px-4 py-3 sm:py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition">
             <option value="" disabled selected>Select plan duration</option>
             <option value="1">1 Month</option>
             <option value="3">3 Months</option>
@@ -281,19 +370,19 @@
         <!-- Personal Training Toggle -->
         <div>
           <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">Personal Training</label>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3 py-1">
             <div id="ptToggle" class="toggle-track" onclick="togglePT()">
               <div class="toggle-knob"></div>
             </div>
-            <span id="ptLabel" class="text-sm text-slate-400">No</span>
+            <span id="ptLabel" class="text-sm text-slate-400 font-medium">No</span>
             <input type="hidden" id="ptValue" value="no" />
           </div>
         </div>
 
         <!-- Submit -->
-        <div class="flex gap-3 pt-2">
-          <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">Cancel</button>
-          <button type="submit" id="submitBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
+        <div class="flex gap-3 pt-2 pb-4 sm:pb-0">
+          <button type="button" onclick="closeModal()" class="flex-1 px-4 py-3.5 sm:py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">Cancel</button>
+          <button type="submit" id="submitBtn" class="flex-1 px-4 py-3.5 sm:py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2">
             <i data-lucide="save" class="w-4 h-4"></i> <span id="submitBtnText">Save Member</span>
           </button>
         </div>
@@ -303,17 +392,30 @@
 
   <!-- ═══════════════  DELETE CONFIRM MODAL  ═══════════════ -->
   <div id="deleteModal" class="fixed inset-0 z-[70] hidden items-center justify-center modal-backdrop p-4">
-    <div class="animate-slideup bg-slate-800 rounded-2xl border border-slate-700 shadow-2xl w-full max-w-sm">
+    <div class="animate-slideup bg-slate-800 rounded-2xl border border-slate-700 shadow-2xl w-full max-w-sm mx-4">
       <div class="p-6 text-center space-y-4">
-        <div class="mx-auto w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center">
-          <i data-lucide="trash-2" class="w-7 h-7 text-red-400"></i>
+        <div class="mx-auto w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-8 h-8 text-red-400"></i>
         </div>
         <h3 class="text-lg font-bold text-white">Delete Member?</h3>
         <p class="text-sm text-slate-400">This action cannot be undone. The member record will be permanently removed.</p>
         <div class="flex gap-3 pt-2">
-          <button onclick="closeDeleteModal()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">Cancel</button>
-          <button id="confirmDeleteBtn" class="flex-1 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition">Delete</button>
+          <button onclick="closeDeleteModal()" class="flex-1 px-4 py-3 sm:py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-300 text-sm font-medium transition">Cancel</button>
+          <button id="confirmDeleteBtn" class="flex-1 px-4 py-3 sm:py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition">Delete</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════  MEMBER DETAIL SHEET (Mobile)  ═══════════════ -->
+  <div id="memberDetailSheet" class="fixed inset-0 z-[55] hidden modal-backdrop" onclick="closeMemberDetail(event)">
+    <div id="memberDetailContent" class="absolute bottom-0 left-0 right-0 bg-slate-800 rounded-t-3xl border-t border-slate-700 shadow-2xl max-h-[70vh] overflow-y-auto safe-bottom">
+      <!-- Drag handle -->
+      <div class="flex justify-center pt-3 pb-1">
+        <div class="w-10 h-1 rounded-full bg-slate-600"></div>
+      </div>
+      <div id="memberDetailBody" class="px-5 pb-6">
+        <!-- Filled by JS -->
       </div>
     </div>
   </div>
@@ -333,6 +435,7 @@
     let sortField = '';
     let sortDir = 'asc';
     let deleteTargetId = null;
+    let filtersVisible = false;
 
     // ─── Sample Data ───
     const SAMPLE_DATA = [
@@ -362,14 +465,60 @@
       return 'Active';
     }
 
+    function getExpiryDate(joiningDate, planMonths) {
+      const start = new Date(joiningDate);
+      const expiry = new Date(start);
+      expiry.setMonth(expiry.getMonth() + parseInt(planMonths));
+      return expiry;
+    }
+
     function formatDate(dateStr) {
       const d = new Date(dateStr);
       return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
     }
 
+    function formatDateShort(dateStr) {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' });
+    }
+
     function todayStr() {
       const d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+
+    function getStatusBadge(status, size = 'sm') {
+      const base = size === 'sm'
+        ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold'
+        : 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold';
+      if (status === 'Active')
+        return `<span class="${base} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><span class="pulse-dot bg-emerald-400"></span>Active</span>`;
+      if (status === 'Expiring')
+        return `<span class="${base} bg-amber-500/10 text-amber-400 border border-amber-500/20"><span class="pulse-dot bg-amber-400"></span>Expiring</span>`;
+      return `<span class="${base} bg-red-500/10 text-red-400 border border-red-500/20">Expired</span>`;
+    }
+
+    function getPtBadge(pt, size = 'sm') {
+      const base = size === 'sm'
+        ? 'px-2 py-0.5 rounded-full text-[11px] font-semibold'
+        : 'px-2.5 py-1 rounded-full text-xs font-semibold';
+      return pt === 'yes'
+        ? `<span class="${base} bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Yes</span>`
+        : `<span class="${base} bg-slate-600/30 text-slate-400 border border-slate-600/30">No</span>`;
+    }
+
+    function getAvatarColor(name) {
+      const colors = [
+        'from-emerald-500 to-teal-600',
+        'from-blue-500 to-indigo-600',
+        'from-purple-500 to-violet-600',
+        'from-amber-500 to-orange-600',
+        'from-rose-500 to-pink-600',
+        'from-cyan-500 to-blue-600',
+      ];
+      let hash = 0;
+      for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+      return colors[Math.abs(hash) % colors.length];
     }
 
     // ─── Storage ───
@@ -399,21 +548,24 @@
       });
 
       const stats = [
-        { label: 'Total Members', value: total, icon: 'users', color: 'from-blue-500 to-blue-700', shadow: 'shadow-blue-500/20', text: 'text-blue-400' },
-        { label: 'Active Memberships', value: active, icon: 'user-check', color: 'from-emerald-500 to-emerald-700', shadow: 'shadow-emerald-500/20', text: 'text-emerald-400' },
-        { label: 'Personal Training', value: ptCount, icon: 'target', color: 'from-amber-500 to-amber-700', shadow: 'shadow-amber-500/20', text: 'text-amber-400' },
-        { label: 'Expiring Soon', value: expiring, icon: 'clock', color: 'from-rose-500 to-rose-700', shadow: 'shadow-rose-500/20', text: 'text-rose-400' },
+        { label: 'Total', fullLabel: 'Total Members', value: total, icon: 'users', color: 'from-blue-500 to-blue-700', shadow: 'shadow-blue-500/20', text: 'text-blue-400' },
+        { label: 'Active', fullLabel: 'Active Members', value: active, icon: 'user-check', color: 'from-emerald-500 to-emerald-700', shadow: 'shadow-emerald-500/20', text: 'text-emerald-400' },
+        { label: 'PT', fullLabel: 'Personal Training', value: ptCount, icon: 'target', color: 'from-amber-500 to-amber-700', shadow: 'shadow-amber-500/20', text: 'text-amber-400' },
+        { label: 'Expiring', fullLabel: 'Expiring Soon', value: expiring, icon: 'clock', color: 'from-rose-500 to-rose-700', shadow: 'shadow-rose-500/20', text: 'text-rose-400' },
       ];
 
       const grid = document.getElementById('statsGrid');
       grid.innerHTML = stats.map(s => `
-        <div class="animate-fadein bg-slate-800/70 rounded-2xl border border-slate-700/60 p-5 flex items-start gap-4 hover:border-slate-600 transition">
-          <div class="w-11 h-11 rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center shadow-lg ${s.shadow} shrink-0">
-            <i data-lucide="${s.icon}" class="w-5 h-5 text-white"></i>
+        <div class="animate-fadein bg-slate-800/70 rounded-xl sm:rounded-2xl border border-slate-700/60 p-3 sm:p-5 flex items-center sm:items-start gap-3 sm:gap-4 hover:border-slate-600 transition">
+          <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-gradient-to-br ${s.color} flex items-center justify-center shadow-lg ${s.shadow} shrink-0">
+            <i data-lucide="${s.icon}" class="w-4 h-4 sm:w-5 sm:h-5 text-white"></i>
           </div>
-          <div>
-            <p class="text-2xl font-bold text-white leading-none">${s.value}</p>
-            <p class="text-xs font-medium ${s.text} mt-1">${s.label}</p>
+          <div class="min-w-0">
+            <p class="text-xl sm:text-2xl font-bold text-white leading-none">${s.value}</p>
+            <p class="text-[10px] sm:text-xs font-medium ${s.text} mt-0.5 sm:mt-1 truncate">
+              <span class="sm:hidden">${s.label}</span>
+              <span class="hidden sm:inline">${s.fullLabel}</span>
+            </p>
           </div>
         </div>
       `).join('');
@@ -436,6 +588,40 @@
       });
     }
 
+    function getActiveFilterCount() {
+      let count = 0;
+      if (document.getElementById('filterPlan').value) count++;
+      if (document.getElementById('filterPT').value) count++;
+      if (document.getElementById('filterGender').value) count++;
+      return count;
+    }
+
+    function updateFilterBadge() {
+      const count = getActiveFilterCount();
+      const badge = document.getElementById('filterBadge');
+      if (count > 0) {
+        badge.textContent = count;
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+      }
+    }
+
+    // ─── Toggle Filters ───
+    window.toggleFilters = function() {
+      const panel = document.getElementById('filterPanel');
+      filtersVisible = !filtersVisible;
+      if (filtersVisible) {
+        panel.classList.remove('collapsed');
+        panel.classList.add('expanded');
+      } else {
+        panel.classList.add('collapsed');
+        panel.classList.remove('expanded');
+      }
+    };
+
     // ─── Sorting ───
     window.sortTable = function(field) {
       if (sortField === field) {
@@ -447,9 +633,10 @@
       renderTable();
     };
 
-    // ─── Render Table ───
+    // ─── Render ───
     function renderTable() {
       let data = getFilteredMembers();
+      updateFilterBadge();
 
       // Sort
       if (sortField) {
@@ -464,34 +651,29 @@
         });
       }
 
-      const tbody = document.getElementById('membersTableBody');
-      const empty = document.getElementById('emptyState');
       const count = document.getElementById('recordCount');
+      count.textContent = `${data.length} of ${members.length}`;
 
-      count.textContent = `${data.length} of ${members.length} records`;
+      // Render desktop table
+      renderDesktopTable(data);
+      // Render mobile cards
+      renderMobileCards(data);
+    }
+
+    function renderDesktopTable(data) {
+      const tbody = document.getElementById('membersTableBody');
+      const empty = document.getElementById('emptyStateDesktop');
 
       if (data.length === 0) {
         tbody.innerHTML = '';
-        empty.classList.remove('hidden');
-        empty.classList.add('flex');
+        empty.classList.remove('hidden'); empty.classList.add('flex');
         return;
       }
 
-      empty.classList.add('hidden');
-      empty.classList.remove('flex');
+      empty.classList.add('hidden'); empty.classList.remove('flex');
 
       tbody.innerHTML = data.map((m, i) => {
         const status = getMemberStatus(m.joiningDate, m.plan);
-        const statusBadge = status === 'Active'
-          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><span class="pulse-dot bg-emerald-400"></span>Active</span>`
-          : status === 'Expiring'
-          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20"><span class="pulse-dot bg-amber-400"></span>Expiring</span>`
-          : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20">Expired</span>`;
-
-        const ptBadge = m.pt === 'yes'
-          ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Yes</span>`
-          : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-600/30 text-slate-400 border border-slate-600/30">No</span>`;
-
         const genderIcon = m.gender === 'Male' ? '♂' : m.gender === 'Female' ? '♀' : '⚧';
 
         return `
@@ -499,7 +681,7 @@
             <td class="px-5 py-3 text-slate-500 font-medium text-xs">${i + 1}</td>
             <td class="px-5 py-3">
               <div class="flex items-center gap-3">
-                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 flex items-center justify-center text-xs font-bold text-slate-300">${m.name.charAt(0).toUpperCase()}</div>
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br ${getAvatarColor(m.name)} flex items-center justify-center text-xs font-bold text-white">${m.name.charAt(0).toUpperCase()}</div>
                 <span class="font-medium text-slate-200">${m.name}</span>
               </div>
             </td>
@@ -507,8 +689,8 @@
             <td class="px-5 py-3 text-slate-400 text-xs">${formatDate(m.joiningDate)}</td>
             <td class="px-5 py-3 text-slate-400 text-xs">${genderIcon} ${m.gender}</td>
             <td class="px-5 py-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">${PLAN_SHORT[m.plan]}</span></td>
-            <td class="px-5 py-3">${ptBadge}</td>
-            <td class="px-5 py-3">${statusBadge}</td>
+            <td class="px-5 py-3">${getPtBadge(m.pt, 'md')}</td>
+            <td class="px-5 py-3">${getStatusBadge(status, 'md')}</td>
             <td class="px-5 py-3 text-right">
               <div class="flex items-center justify-end gap-1">
                 <button onclick="editMember('${m.id}')" class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-emerald-400 transition" title="Edit">
@@ -521,9 +703,134 @@
             </td>
           </tr>`;
       }).join('');
-
       lucide.createIcons();
     }
+
+    function renderMobileCards(data) {
+      const container = document.getElementById('mobileCards');
+      const empty = document.getElementById('emptyStateMobile');
+
+      if (data.length === 0) {
+        container.innerHTML = '';
+        empty.classList.remove('hidden'); empty.classList.add('flex');
+        return;
+      }
+
+      empty.classList.add('hidden'); empty.classList.remove('flex');
+
+      container.innerHTML = data.map((m, i) => {
+        const status = getMemberStatus(m.joiningDate, m.plan);
+
+        return `
+          <div class="member-card animate-fadein bg-slate-800/80 rounded-xl border border-slate-700/50 p-3.5 space-y-2.5" onclick="openMemberDetail('${m.id}')">
+            <!-- Top row: Avatar + Name + Status -->
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-gradient-to-br ${getAvatarColor(m.name)} flex items-center justify-center text-sm font-bold text-white shrink-0">${m.name.charAt(0).toUpperCase()}</div>
+              <div class="flex-1 min-w-0">
+                <p class="font-semibold text-sm text-white truncate">${m.name}</p>
+                <p class="text-xs text-slate-400 font-mono">${m.mobile}</p>
+              </div>
+              <div class="shrink-0">${getStatusBadge(status, 'sm')}</div>
+            </div>
+
+            <!-- Info chips row -->
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-500/10 text-blue-400 border border-blue-500/20">${PLAN_MAP[m.plan]}</span>
+              ${m.pt === 'yes' ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">🏋️ PT</span>' : ''}
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-700/50 text-slate-400">${m.gender}</span>
+              <span class="text-[11px] text-slate-500 ml-auto">${formatDateShort(m.joiningDate)}</span>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ─── Member Detail Bottom Sheet (Mobile) ───
+    window.openMemberDetail = function(id) {
+      // Only on mobile
+      if (window.innerWidth >= 768) return;
+
+      const m = members.find(x => x.id === id);
+      if (!m) return;
+
+      const status = getMemberStatus(m.joiningDate, m.plan);
+      const expiry = getExpiryDate(m.joiningDate, m.plan);
+      const genderIcon = m.gender === 'Male' ? '♂️' : m.gender === 'Female' ? '♀️' : '⚧️';
+
+      const body = document.getElementById('memberDetailBody');
+      body.innerHTML = `
+        <!-- Header -->
+        <div class="flex items-center gap-4 py-3">
+          <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${getAvatarColor(m.name)} flex items-center justify-center text-xl font-bold text-white shrink-0">${m.name.charAt(0).toUpperCase()}</div>
+          <div class="flex-1 min-w-0">
+            <p class="font-bold text-lg text-white truncate">${m.name}</p>
+            <div class="flex items-center gap-2 mt-1">
+              ${getStatusBadge(status, 'sm')}
+              ${getPtBadge(m.pt, 'sm')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Info Grid -->
+        <div class="grid grid-cols-2 gap-3 py-3">
+          <div class="bg-slate-900/60 rounded-xl p-3">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Mobile</p>
+            <a href="tel:${m.mobile}" class="text-sm font-semibold text-emerald-400 mt-0.5 block">${m.mobile}</a>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Gender</p>
+            <p class="text-sm font-medium text-slate-200 mt-0.5">${genderIcon} ${m.gender}</p>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Joined</p>
+            <p class="text-sm font-medium text-slate-200 mt-0.5">${formatDate(m.joiningDate)}</p>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Expires</p>
+            <p class="text-sm font-medium text-slate-200 mt-0.5">${formatDate(expiry.toISOString().split('T')[0])}</p>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Plan</p>
+            <p class="text-sm font-medium text-slate-200 mt-0.5">${PLAN_MAP[m.plan]}</p>
+          </div>
+          <div class="bg-slate-900/60 rounded-xl p-3">
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Personal Training</p>
+            <p class="text-sm font-medium mt-0.5 ${m.pt === 'yes' ? 'text-emerald-400' : 'text-slate-400'}">${m.pt === 'yes' ? '✅ Yes' : '❌ No'}</p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-3 pt-2">
+          <a href="tel:${m.mobile}" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+            <i data-lucide="phone" class="w-4 h-4"></i> Call
+          </a>
+          <button onclick="closeMemberDetailAndEdit('${m.id}')" class="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-sm font-semibold transition">
+            <i data-lucide="pencil" class="w-4 h-4"></i> Edit
+          </button>
+          <button onclick="closeMemberDetailAndDelete('${m.id}')" class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-red-600/20 hover:bg-red-600/30 text-red-400 text-sm font-semibold transition border border-red-500/20">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `;
+
+      const sheet = document.getElementById('memberDetailSheet');
+      sheet.classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.closeMemberDetail = function(e) {
+      if (e && e.target !== document.getElementById('memberDetailSheet')) return;
+      document.getElementById('memberDetailSheet').classList.add('hidden');
+    };
+
+    window.closeMemberDetailAndEdit = function(id) {
+      document.getElementById('memberDetailSheet').classList.add('hidden');
+      setTimeout(() => editMember(id), 200);
+    };
+
+    window.closeMemberDetailAndDelete = function(id) {
+      document.getElementById('memberDetailSheet').classList.add('hidden');
+      setTimeout(() => confirmDelete(id), 200);
+    };
 
     // ─── Modal ───
     window.openModal = function(editData) {
@@ -554,11 +861,9 @@
         document.getElementById('joiningDate').value = editData.joiningDate;
         document.getElementById('plan').value = editData.plan;
 
-        // Gender
         const radios = document.querySelectorAll('input[name="gender"]');
         radios.forEach(r => { r.checked = r.value === editData.gender; });
 
-        // PT
         if (editData.pt === 'yes') {
           ptToggle.classList.add('active');
           document.getElementById('ptLabel').textContent = 'Yes';
@@ -572,7 +877,11 @@
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       lucide.createIcons();
-      document.getElementById('fname').focus();
+
+      // On desktop, focus name field
+      if (window.innerWidth >= 768) {
+        document.getElementById('fname').focus();
+      }
     };
 
     window.closeModal = function() {
@@ -604,7 +913,6 @@
       const pt = document.getElementById('ptValue').value;
       const editId = document.getElementById('editId').value;
 
-      // Validate
       let valid = true;
       if (!name || name.length < 2) {
         document.getElementById('fnameError').classList.remove('hidden');
@@ -623,14 +931,12 @@
       if (!valid || !gender || !plan || !joiningDate) return;
 
       if (editId) {
-        // Update
         const idx = members.findIndex(m => m.id === editId);
         if (idx !== -1) {
           members[idx] = { ...members[idx], name, mobile, joiningDate, gender, plan, pt };
           toast('Member updated successfully', 'success');
         }
       } else {
-        // Create
         members.unshift({ id: _uid(), name, mobile, joiningDate, gender, plan, pt });
         toast('Member added successfully', 'success');
       }
@@ -681,12 +987,18 @@
       document.getElementById('filterPT').value = '';
       document.getElementById('filterGender').value = '';
       renderTable();
+      // Collapse filter panel on mobile
+      if (window.innerWidth < 768) {
+        filtersVisible = false;
+        const panel = document.getElementById('filterPanel');
+        panel.classList.add('collapsed');
+        panel.classList.remove('expanded');
+      }
+      toast('Filters cleared', 'info');
     };
 
     // ─── Real-time Search & Filter Listeners ───
-    ['searchInput'].forEach(id => {
-      document.getElementById(id).addEventListener('input', renderTable);
-    });
+    document.getElementById('searchInput').addEventListener('input', renderTable);
     ['filterPlan', 'filterPT', 'filterGender'].forEach(id => {
       document.getElementById(id).addEventListener('change', renderTable);
     });
@@ -706,6 +1018,7 @@
       if (e.key === 'Escape') {
         closeModal();
         closeDeleteModal();
+        document.getElementById('memberDetailSheet').classList.add('hidden');
       }
     });
 
@@ -720,7 +1033,7 @@
       const icons = { success: 'check-circle', error: 'trash-2', info: 'info' };
 
       const el = document.createElement('div');
-      el.className = `toast-enter pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-xl border text-white text-sm font-medium shadow-2xl ${colors[type]}`;
+      el.className = `toast-enter pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border text-white text-sm font-medium shadow-2xl ${colors[type]}`;
       el.innerHTML = `<i data-lucide="${icons[type]}" class="w-4 h-4 shrink-0"></i> ${message}`;
       container.appendChild(el);
       lucide.createIcons();
@@ -735,7 +1048,7 @@
     // ─── PDF Export ───
     window.exportPDF = function() {
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF('l', 'mm', 'a4'); // Landscape
+      const doc = new jsPDF('l', 'mm', 'a4');
 
       const data = getFilteredMembers();
 
@@ -756,20 +1069,11 @@
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
       doc.text('Generated: ' + new Date().toLocaleString('en-IN'), 14, 30);
-
-      doc.setTextColor(100, 116, 139);
       doc.text(`Total Records: ${data.length}`, doc.internal.pageSize.getWidth() - 14, 30, { align: 'right' });
 
-      // Table
       const rows = data.map((m, i) => [
-        i + 1,
-        m.name,
-        m.mobile,
-        formatDate(m.joiningDate),
-        m.gender,
-        PLAN_SHORT[m.plan],
-        m.pt === 'yes' ? 'Yes' : 'No',
-        getMemberStatus(m.joiningDate, m.plan)
+        i + 1, m.name, m.mobile, formatDate(m.joiningDate), m.gender,
+        PLAN_SHORT[m.plan], m.pt === 'yes' ? 'Yes' : 'No', getMemberStatus(m.joiningDate, m.plan)
       ]);
 
       doc.autoTable({
@@ -777,55 +1081,31 @@
         head: [['#', 'Name', 'Mobile', 'Joined', 'Gender', 'Plan', 'PT', 'Status']],
         body: rows,
         theme: 'grid',
-        headStyles: {
-          fillColor: [16, 185, 129],
-          textColor: [255, 255, 255],
-          fontSize: 9,
-          fontStyle: 'bold',
-          halign: 'center'
-        },
-        bodyStyles: {
-          fontSize: 8.5,
-          textColor: [30, 41, 59],
-          halign: 'center'
-        },
-        alternateRowStyles: {
-          fillColor: [241, 245, 249]
-        },
-        styles: {
-          cellPadding: 3,
-          lineColor: [203, 213, 225],
-          lineWidth: 0.2
-        },
-        columnStyles: {
-          0: { cellWidth: 10 },
-          1: { halign: 'left', cellWidth: 45 },
-          2: { cellWidth: 30 },
-          3: { cellWidth: 30 },
-          7: { cellWidth: 22 }
-        },
+        headStyles: { fillColor: [16, 185, 129], textColor: [255,255,255], fontSize: 9, fontStyle: 'bold', halign: 'center' },
+        bodyStyles: { fontSize: 8.5, textColor: [30,41,59], halign: 'center' },
+        alternateRowStyles: { fillColor: [241,245,249] },
+        styles: { cellPadding: 3, lineColor: [203,213,225], lineWidth: 0.2 },
+        columnStyles: { 0: { cellWidth: 10 }, 1: { halign: 'left', cellWidth: 45 }, 2: { cellWidth: 30 }, 3: { cellWidth: 30 }, 7: { cellWidth: 22 } },
         didParseCell: function(data) {
           if (data.section === 'body' && data.column.index === 7) {
             const val = data.cell.raw;
-            if (val === 'Active') { data.cell.styles.textColor = [5, 150, 105]; data.cell.styles.fontStyle = 'bold'; }
-            else if (val === 'Expiring') { data.cell.styles.textColor = [217, 119, 6]; data.cell.styles.fontStyle = 'bold'; }
-            else { data.cell.styles.textColor = [220, 38, 38]; data.cell.styles.fontStyle = 'bold'; }
+            if (val === 'Active') { data.cell.styles.textColor = [5,150,105]; data.cell.styles.fontStyle = 'bold'; }
+            else if (val === 'Expiring') { data.cell.styles.textColor = [217,119,6]; data.cell.styles.fontStyle = 'bold'; }
+            else { data.cell.styles.textColor = [220,38,38]; data.cell.styles.fontStyle = 'bold'; }
           }
           if (data.section === 'body' && data.column.index === 6) {
-            const val = data.cell.raw;
-            if (val === 'Yes') { data.cell.styles.textColor = [5, 150, 105]; data.cell.styles.fontStyle = 'bold'; }
+            if (data.cell.raw === 'Yes') { data.cell.styles.textColor = [5,150,105]; data.cell.styles.fontStyle = 'bold'; }
           }
         },
         margin: { left: 14, right: 14 }
       });
 
-      // Footer
       const pageCount = doc.internal.getNumberOfPages();
       for (let i = 1; i <= pageCount; i++) {
         doc.setPage(i);
         doc.setFontSize(8);
         doc.setTextColor(148, 163, 184);
-        doc.text(`NR Fitness Gym — Confidential`, 14, doc.internal.pageSize.getHeight() - 8);
+        doc.text('NR Fitness Gym — Confidential', 14, doc.internal.pageSize.getHeight() - 8);
         doc.text(`Page ${i} of ${pageCount}`, doc.internal.pageSize.getWidth() - 14, doc.internal.pageSize.getHeight() - 8, { align: 'right' });
       }
 
